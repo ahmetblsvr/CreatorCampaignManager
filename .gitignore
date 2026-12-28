@@ -1,0 +1,22 @@
+# Dependencies & Build Outputs
+node_modules/
+frontend/dist/
+backend/bin/
+backend/obj/
+
+# Local SQLite database runtime files
+backend/data/*.sqlite
+backend/data/*.sqlite-shm
+backend/data/*.sqlite-wal
+
+# Environment & Secrets
+.env
+.env.local
+*.user
+*.suo
+
+# IDEs & OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,299 @@
+{
+  "info": {
+    "name": "BizManager ASP.NET Core Web API",
+    "description": "React + ASP.NET Core 8 Web API + Entity Framework Core + SQLite tam API test koleksiyonu.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001" },
+    { "key": "token", "value": "" },
+    { "key": "customerId", "value": "" },
+    { "key": "invoiceId", "value": "" },
+    { "key": "campaignId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Sistem & Sağlık",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('ASP.NET Core + SQLite aktif', () => {",
+                  "  pm.expect(body.status).to.eql('ok');",
+                  "  pm.expect(body.database).to.eql('SQLite');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "KPI Özeti (Summary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('KPI alanları mevcut', () => {",
+                  "  const d = pm.response.json();",
+                  "  pm.expect(d).to.have.property('totalCustomers');",
+                  "  pm.expect(d).to.have.property('netBalance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/summary"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Kimlik Doğrulama (JWT)",
+      "item": [
+        {
+          "name": "Admin Girişi (Token Kaydet)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "pm.test('JWT token döndü', () => pm.expect(res.token).to.be.a('string'));",
+                  "pm.environment.set('token', res.token);",
+                  "pm.collectionVariables.set('token', res.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@bizmanager.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Aktif Kullanıcı (/api/auth/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Admin rolü doğrulandı', () => {",
+                  "  pm.expect(pm.response.json().user.role).to.eql('admin');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Müşteriler & Notlar",
+      "item": [
+        {
+          "name": "Müşterileri Listele",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/customers" }
+        },
+        {
+          "name": "Yeni Müşteri Oluştur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created 201', () => pm.response.to.have.status(201));",
+                  "const created = pm.response.json();",
+                  "pm.collectionVariables.set('customerId', created.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test Müşteri\",\n  \"company\": \"Test Teknoloji A.Ş.\",\n  \"email\": \"test@teknoloji.com\",\n  \"phone\": \"0530 000 00 00\",\n  \"status\": \"Aktif\"\n}"
+            },
+            "url": "{{baseUrl}}/api/customers"
+          }
+        },
+        {
+          "name": "Müşteri Güncelle",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Potansiyel\"\n}"
+            },
+            "url": "{{baseUrl}}/api/customers/{{customerId}}"
+          }
+        },
+        {
+          "name": "Müşteri Sil (Temizlik)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/customers/{{customerId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Projeler & Görevler",
+      "item": [
+        {
+          "name": "Projeleri Listele",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/projects" }
+        },
+        {
+          "name": "Görevleri Listele",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/tasks" }
+        }
+      ]
+    },
+    {
+      "name": "5. Finans & Faturalar",
+      "item": [
+        {
+          "name": "Gelir-Gider Hareketleri",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/transactions" }
+        },
+        {
+          "name": "Tekrarlayan Giderler",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/recurring-expenses" }
+        },
+        {
+          "name": "Fatura Oluştur (KDV Otomatik)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created 201', () => pm.response.to.have.status(201));",
+                  "const inv = pm.response.json();",
+                  "pm.test('KDV hesaplaması doğru', () => {",
+                  "  pm.expect(inv.subtotal).to.eql(10000);",
+                  "  pm.expect(inv.taxAmount).to.eql(2000);",
+                  "  pm.expect(inv.total).to.eql(12000);",
+                  "});",
+                  "pm.collectionVariables.set('invoiceId', inv.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"invoice\",\n  \"customerId\": 1,\n  \"customerName\": \"Ahmet Yılmaz - ABC Teknoloji\",\n  \"taxRate\": 20,\n  \"items\": [\n    { \"description\": \"Kampanya Yönetimi\", \"qty\": 2, \"unitPrice\": 5000 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/invoices"
+          }
+        },
+        {
+          "name": "Test Faturasını Sil",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/invoices/{{invoiceId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Creator & Kampanyalar",
+      "item": [
+        {
+          "name": "Creator Havuzunu Listele",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/creators" }
+        },
+        {
+          "name": "Kampanya Oluştur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('campaignId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Lansman Kampanyası\",\n  \"brandCustomerId\": 1,\n  \"brandName\": \"ABC Teknoloji\",\n  \"creatorId\": 1,\n  \"creatorName\": \"Ece Karahan (@ecetech)\",\n  \"budget\": 50000,\n  \"commissionRate\": 20,\n  \"status\": \"Planlama\",\n  \"deliverable\": \"1x YouTube Video\",\n  \"deliverableDate\": \"2026-06-15\"\n}"
+            },
+            "url": "{{baseUrl}}/api/campaigns"
+          }
+        },
+        {
+          "name": "Test Kampanyasını Sil",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/campaigns/{{campaignId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Ayarlar & Audit Log",
+      "item": [
+        {
+          "name": "Ayarları Getir",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/settings" }
+        },
+        {
+          "name": "Audit Log Listele",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/audit-logs" }
+        }
+      ]
+    }
+  ]
+}

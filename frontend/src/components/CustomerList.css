@@ -1,0 +1,133 @@
+.customer-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.customer-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.customer-form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.customer-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.customer-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease;
+}
+
+.customer-item:hover {
+  border-color: #475569;
+}
+
+.customer-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(56, 189, 248, 0.2));
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #c7d2fe;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.customer-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.customer-info h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.customer-company {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.customer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.customer-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.customer-actions button {
+  white-space: nowrap;
+  padding: 8px 14px;
+}
+
+.customer-detail-section {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.customer-detail-section h4 {
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+
+.note-form {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.note-form textarea {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .customer-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .customer-form {
+    grid-template-columns: 1fr;
+  }
+
+  .customer-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
