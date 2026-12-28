@@ -65,7 +65,9 @@ public class AuthController : ControllerBase
     {
         var name = request.Name.Trim();
         var email = request.Email.Trim().ToLowerInvariant();
-        var role = request.Role == "admin" ? "admin" : "member";
+        // Self-registration defaults to member for security unless no users exist yet
+        var hasUsers = await _db.Users.AnyAsync();
+        var role = !hasUsers ? "admin" : (request.Role == "admin" ? "admin" : "member");
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || request.Password.Length < 4)
         {
@@ -91,7 +93,18 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
 
         var token = _auth.CreateJwtToken(user);
-        await _audit.LogAsync(User, "REGISTER", "users", user.Id, $"Yeni kullanıcı kaydoldu: {user.Name} ({user.Role})");
+        _db.AuditLogs.Add(new AuditLog
+        {
+            Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Random.Shared.Next(1, 999),
+            UserName = user.Name,
+            UserRole = user.Role,
+            Action = "REGISTER",
+            Entity = "users",
+            EntityId = user.Id.ToString(),
+            Summary = $"Yeni kullanıcı kaydoldu: {user.Name} ({user.Role})",
+            CreatedAt = DateTime.UtcNow.ToString("O")
+        });
+        await _db.SaveChangesAsync();
 
         return StatusCode(201, new
         {
@@ -105,6 +118,35 @@ public class AuthController : ControllerBase
                 CreatedAt = user.CreatedAt
             }
         });
+    }
+
+    [HttpPost("auth/change-password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    {
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            return Unauthorized(new { error = "Oturum açmanız gerekiyor." });
+        }
+
+        var (actorId, _, _) = AuditService.GetActor(User);
+        var user = await _db.Users.FindAsync(actorId);
+        if (user is null) return NotFound(new { error = "Kullanıcı bulunamadı." });
+
+        if (!_auth.VerifyPassword(request.CurrentPassword, user.PasswordHash))
+        {
+            return BadRequest(new { error = "Mevcut şifreniz hatalı." });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 4)
+        {
+            return BadRequest(new { error = "Yeni şifre en az 4 karakter olmalıdır." });
+        }
+
+        user.PasswordHash = _auth.HashPassword(request.NewPassword);
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync(User, "UPDATE", "auth", user.Id, $"{user.Name} şifresini güncelledi.");
+
+        return Ok(new { message = "Şifreniz başarıyla güncellendi." });
     }
 
     [HttpGet("auth/me")]
@@ -144,6 +186,52 @@ public class AuthController : ControllerBase
         return Ok(users);
     }
 
+    [HttpPost("users")]
+    public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
+    {
+        if (!AuditService.IsAdmin(User))
+        {
+            return StatusCode(403, new { error = "Yeni üye eklemek için yönetici (admin) yetkisi gerekir." });
+        }
+
+        var name = request.Name.Trim();
+        var email = request.Email.Trim().ToLowerInvariant();
+        var role = request.Role == "admin" ? "admin" : "member";
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || request.Password.Length < 4)
+        {
+            return BadRequest(new { error = "Ad, e-posta ve en az 4 karakterli şifre zorunludur." });
+        }
+
+        if (await _db.Users.AnyAsync(u => u.Email.ToLower() == email))
+        {
+            return Conflict(new { error = "Bu e-posta adresi zaten kayıtlı." });
+        }
+
+        var user = new AppUser
+        {
+            Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Name = name,
+            Email = email,
+            PasswordHash = _auth.HashPassword(request.Password),
+            Role = role,
+            CreatedAt = DateTime.UtcNow.ToString("O")
+        };
+
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync(User, "CREATE", "users", user.Id, $"Yönetici yeni üye ekledi: {user.Name} ({user.Role})");
+
+        return StatusCode(201, new UserPublicDto
+        {
+            Id = user.Id,
+            Name = user.Name,
+            Email = user.Email,
+            Role = user.Role,
+            CreatedAt = user.CreatedAt
+        });
+    }
+
     [HttpPut("users/{id:long}")]
     public async Task<IActionResult> UpdateRole(long id, [FromBody] UpdateRoleRequest request)
     {
@@ -155,7 +243,17 @@ public class AuthController : ControllerBase
         var user = await _db.Users.FindAsync(id);
         if (user is null) return NotFound(new { error = "Kullanıcı bulunamadı." });
 
-        user.Role = request.Role == "admin" ? "admin" : "member";
+        var nextRole = request.Role == "admin" ? "admin" : "member";
+        if (user.Role == "admin" && nextRole != "admin")
+        {
+            var adminCount = await _db.Users.CountAsync(u => u.Role == "admin");
+            if (adminCount <= 1)
+            {
+                return BadRequest(new { error = "Sistemde en az bir yönetici kalmalıdır." });
+            }
+        }
+
+        user.Role = nextRole;
         await _db.SaveChangesAsync();
         await _audit.LogAsync(User, "UPDATE", "users", id, $"{user.Name} rolü '{user.Role}' olarak güncellendi.");
 
@@ -166,6 +264,49 @@ public class AuthController : ControllerBase
             Email = user.Email,
             Role = user.Role,
             CreatedAt = user.CreatedAt
+        });
+    }
+
+    [HttpDelete("users/{id:long}")]
+    public async Task<IActionResult> DeleteUser(long id)
+    {
+        if (!AuditService.IsAdmin(User))
+        {
+            return StatusCode(403, new { error = "Üye silmek için yönetici (admin) yetkisi gerekir." });
+        }
+
+        var (actorId, _, _) = AuditService.GetActor(User);
+        if (actorId == id)
+        {
+            return BadRequest(new { error = "Kendi hesabınızı silemezsiniz." });
+        }
+
+        var user = await _db.Users.FindAsync(id);
+        if (user is null) return NotFound(new { error = "Kullanıcı bulunamadı." });
+
+        if (user.Role == "admin")
+        {
+            var adminCount = await _db.Users.CountAsync(u => u.Role == "admin");
+            if (adminCount <= 1)
+            {
+                return BadRequest(new { error = "Son yönetici hesabı silinemez." });
+            }
+        }
+
+        _db.Users.Remove(user);
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync(User, "DELETE", "users", id, $"Kullanıcı silindi: {user.Name} ({user.Email})");
+
+        return Ok(new
+        {
+            deleted = new UserPublicDto
+            {
+                Id = user.Id,
+                Name = user.Name,
+                Email = user.Email,
+                Role = user.Role,
+                CreatedAt = user.CreatedAt
+            }
         });
     }
 }

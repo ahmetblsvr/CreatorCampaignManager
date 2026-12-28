@@ -5,6 +5,7 @@ import { useBusiness } from "./context/useBusiness";
 import AuthScreen from "./components/AuthScreen";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
+import GlobalOverlays from "./components/GlobalOverlays";
 import Dashboard from "./components/Dashboard";
 import CustomerList from "./components/CustomerList";
 import ProjectList from "./components/ProjectList";
@@ -38,13 +39,24 @@ function App() {
   const { currentUser } = useBusiness();
   const [activePage, setActivePage] = useState(getInitialPage);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     function handleHashChange() {
       setActivePage(getInitialPage());
     }
+    function handleShortcut(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(prev => !prev);
+      }
+    }
     window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
+    window.addEventListener("keydown", handleShortcut);
+    return () => {
+      window.removeEventListener("hashchange", handleHashChange);
+      window.removeEventListener("keydown", handleShortcut);
+    };
   }, []);
 
   if (!currentUser) {
@@ -99,10 +111,17 @@ function App() {
           activePage={activePage}
           onToggleMenu={() => setMenuOpen(prev => !prev)}
           onNavigate={navigateTo}
+          onOpenSearch={() => setSearchOpen(true)}
         />
 
         <section className="dashboard-content">{renderPage()}</section>
       </main>
+
+      <GlobalOverlays
+        searchOpen={searchOpen}
+        onCloseSearch={() => setSearchOpen(false)}
+        onNavigate={navigateTo}
+      />
     </div>
   );
 }

@@ -17,7 +17,8 @@ function CustomerList() {
     updateCustomer,
     deleteCustomer,
     addCustomerNote,
-    deleteCustomerNote
+    deleteCustomerNote,
+    requestConfirm
   } = useBusiness();
 
   const [name, setName] = useState("");
@@ -230,7 +231,13 @@ function CustomerList() {
                 canDelete={isAdmin}
                 onSelect={c => setSelectedCustomerId(c.id)}
                 onEdit={handleEdit}
-                onDelete={deleteCustomer}
+                onDelete={id =>
+                  requestConfirm(
+                    "Müşteriyi Sil",
+                    `${customer.name} (${customer.company}) müşterisini ve bağlı görüşme notlarını silmek istiyor musunuz?`,
+                    () => deleteCustomer(id)
+                  )
+                }
               />
             ))}
           </div>

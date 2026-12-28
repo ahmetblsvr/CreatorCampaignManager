@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBusiness } from "../context/useBusiness";
 
 const PAGE_META = {
@@ -40,11 +40,11 @@ const PAGE_META = {
   },
   settings: {
     title: "Ayarlar, Ekip & İşlem Geçmişi",
-    subtitle: "Şirket profili, tema/para birimi, kullanıcı rolleri ve audit log."
+    subtitle: "Şirket profili, üye ekleme/roller, şifre ve audit log."
   }
 };
 
-function Header({ activePage, onToggleMenu, onNavigate }) {
+function Header({ activePage, onToggleMenu, onNavigate, onOpenSearch }) {
   const {
     backendConnected,
     settings,
@@ -54,6 +54,26 @@ function Header({ activePage, onToggleMenu, onNavigate }) {
     logout
   } = useBusiness();
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === "Escape") setNotifOpen(false);
+    }
+    if (notifOpen) {
+      document.addEventListener("mousedown", handleOutsideClick);
+      document.addEventListener("keydown", handleEsc);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [notifOpen]);
 
   const meta = PAGE_META[activePage] || PAGE_META.dashboard;
   const initials = (currentUser?.name || "A")
@@ -81,6 +101,16 @@ function Header({ activePage, onToggleMenu, onNavigate }) {
       </div>
 
       <div className="header-right">
+        <button
+          type="button"
+          className="quick-search-btn"
+          onClick={onOpenSearch}
+          title="Hızlı arama (Ctrl+K)"
+        >
+          <span>🔍 Ara...</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+
         <div
           className={`sync-pill ${backendConnected ? "online" : "local"}`}
           title={
@@ -103,7 +133,7 @@ function Header({ activePage, onToggleMenu, onNavigate }) {
           {settings.theme === "dark" ? "☀️" : "🌙"}
         </button>
 
-        <div className="notif-wrapper">
+        <div className="notif-wrapper" ref={notifRef}>
           <button
             type="button"
             className="icon-btn"

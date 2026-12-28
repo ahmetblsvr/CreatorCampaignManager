@@ -13,27 +13,27 @@ public class AuditService
         _db = db;
     }
 
-    public static (string Name, string Role) GetActor(ClaimsPrincipal? user)
+    public static (long Id, string Name, string Role) GetActor(ClaimsPrincipal? user)
     {
-        var name = user?.FindFirstValue(ClaimTypes.Name) ?? "Yönetici";
-        var role = user?.FindFirstValue(ClaimTypes.Role) ?? "admin";
-        return (name, role);
+        var id = long.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var parsed) ? parsed : 0;
+        var name = user?.FindFirstValue(ClaimTypes.Name) ?? "Sistem";
+        var role = user?.FindFirstValue(ClaimTypes.Role) ?? "guest";
+        return (id, name, role);
     }
 
     public static bool IsAdmin(ClaimsPrincipal? user)
     {
-        // Unauthenticated local/bootstrap fallback defaults to admin only when no user identity is present;
-        // authenticated non-admin users are strictly enforced as non-admin.
-        if (user?.Identity?.IsAuthenticated == true)
-        {
-            return string.Equals(user.FindFirstValue(ClaimTypes.Role), "admin", StringComparison.OrdinalIgnoreCase);
-        }
-        return true;
+        if (user?.Identity?.IsAuthenticated != true) return false;
+        return string.Equals(
+            user.FindFirstValue(ClaimTypes.Role),
+            "admin",
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     public async Task LogAsync(ClaimsPrincipal? user, string action, string entity, object? entityId, string summary)
     {
-        var (name, role) = GetActor(user);
+        var (_, name, role) = GetActor(user);
         _db.AuditLogs.Add(new AuditLog
         {
             Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Random.Shared.Next(1, 999),

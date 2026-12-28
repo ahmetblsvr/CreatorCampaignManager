@@ -17,6 +17,7 @@
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3001" },
     { "key": "token", "value": "" },
+    { "key": "memberId", "value": "" },
     { "key": "customerId", "value": "" },
     { "key": "invoiceId", "value": "" },
     { "key": "campaignId", "value": "" }
@@ -123,6 +124,50 @@
             "method": "GET",
             "url": "{{baseUrl}}/api/auth/me"
           }
+        },
+        {
+          "name": "Yönetici: Yeni Üye Ekle (POST /api/users)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created 201', () => pm.response.to.have.status(201));",
+                  "const created = pm.response.json();",
+                  "pm.test('Üye oluşturuldu', () => pm.expect(created.role).to.eql('member'));",
+                  "pm.collectionVariables.set('memberId', created.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Yeni Üye\",\n  \"email\": \"postman.uye@bizmanager.com\",\n  \"password\": \"uye1234\",\n  \"role\": \"member\"\n}"
+            },
+            "url": "{{baseUrl}}/api/users"
+          }
+        },
+        {
+          "name": "Yönetici: Üyeyi Sil (Temizlik)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/{{memberId}}"
+          }
         }
       ]
     },
@@ -130,8 +175,8 @@
       "name": "3. Müşteriler & Notlar",
       "item": [
         {
-          "name": "Müşterileri Listele",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/customers" }
+          "name": "Müşterileri Listele (Filtreli)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/customers?status=Aktif" }
         },
         {
           "name": "Yeni Müşteri Oluştur",

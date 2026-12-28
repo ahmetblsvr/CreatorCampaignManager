@@ -17,7 +17,8 @@ function ProjectList() {
     formatCurrency,
     addProject,
     updateProject,
-    deleteProject
+    deleteProject,
+    requestConfirm
   } = useBusiness();
 
   const [name, setName] = useState("");
@@ -276,7 +277,13 @@ function ProjectList() {
                           ? "Projeyi sil"
                           : "Silme yetkisi yalnızca yöneticilerde"
                       }
-                      onClick={() => deleteProject(project.id)}
+                      onClick={() =>
+                        requestConfirm(
+                          "Projeyi Sil",
+                          `"${project.name}" projesini silmek istediğinize emin misiniz?`,
+                          () => deleteProject(project.id)
+                        )
+                      }
                     >
                       Sil
                     </button>

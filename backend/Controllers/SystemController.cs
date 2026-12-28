@@ -181,6 +181,10 @@ public class SystemController : ControllerBase
     [HttpPut("settings")]
     public async Task<IActionResult> UpdateSettings([FromBody] AppSettingsDto incoming)
     {
+        if (!AuditService.IsAdmin(User))
+        {
+            return StatusCode(403, new { error = "Şirket ayarlarını yalnızca yöneticiler değiştirebilir." });
+        }
         var saved = await SaveSettingsInternalAsync(incoming);
         await _audit.LogAsync(User, "UPDATE", "settings", "app", "Uygulama ayarları güncellendi.");
         return Ok(saved);

@@ -20,8 +20,23 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll() =>
-        Ok(await _db.Projects.OrderByDescending(p => p.Id).ToListAsync());
+    public async Task<IActionResult> GetAll([FromQuery] string? search, [FromQuery] string? status)
+    {
+        var query = _db.Projects.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status) && status != "Tümü")
+        {
+            query = query.Where(p => p.Status == status);
+        }
+        var list = await query.OrderByDescending(p => p.Id).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim().ToLowerInvariant();
+            list = list.Where(p =>
+                p.Name.ToLowerInvariant().Contains(q) ||
+                p.Customer.ToLowerInvariant().Contains(q)).ToList();
+        }
+        return Ok(list);
+    }
 
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(long id)

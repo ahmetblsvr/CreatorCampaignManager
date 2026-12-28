@@ -20,8 +20,19 @@ public class TasksController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll() =>
-        Ok(await _db.Tasks.OrderByDescending(t => t.Id).ToListAsync());
+    public async Task<IActionResult> GetAll([FromQuery] string? status, [FromQuery] string? priority)
+    {
+        var query = _db.Tasks.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(t => t.Status == status);
+        }
+        if (!string.IsNullOrWhiteSpace(priority))
+        {
+            query = query.Where(t => t.Priority == priority);
+        }
+        return Ok(await query.OrderByDescending(t => t.Id).ToListAsync());
+    }
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] TaskItem input)

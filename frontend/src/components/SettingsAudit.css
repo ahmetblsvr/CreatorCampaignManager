@@ -6,7 +6,7 @@
 
 .settings-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1.15fr 1fr;
   gap: 20px;
 }
 
@@ -34,12 +34,48 @@
   gap: 12px;
 }
 
+.add-member-box {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.add-member-box h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.add-member-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.member-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.password-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+}
+
 @media (max-width: 960px) {
   .settings-grid {
     grid-template-columns: 1fr;
   }
 
-  .settings-row-2 {
+  .settings-row-2,
+  .add-member-grid,
+  .password-form {
     grid-template-columns: 1fr;
   }
 }

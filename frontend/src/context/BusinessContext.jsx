@@ -490,6 +490,28 @@ export function BusinessProvider({ children }) {
     ])
   );
   const [backendConnected, setBackendConnected] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const [confirmState, setConfirmState] = useState(null);
+
+  const notify = useCallback((message, tone = "success") => {
+    const id = Date.now() + Math.random();
+    setToasts(prev => [...prev, { id, message, tone }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3400);
+  }, []);
+
+  const dismissToast = useCallback(id => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const requestConfirm = useCallback((title, message, onConfirm) => {
+    setConfirmState({ title, message, onConfirm });
+  }, []);
+
+  const closeConfirm = useCallback(() => {
+    setConfirmState(null);
+  }, []);
 
   // Apply theme attribute to root HTML element
   useEffect(() => {
@@ -669,8 +691,74 @@ export function BusinessProvider({ children }) {
         setCurrentUser(prev => (prev ? { ...prev, role } : prev));
       }
       recordAudit("UPDATE", "users", id, `Kullanıcı #${id} rolü '${role}' yapıldı.`);
+      notify("Kullanıcı rolü güncellendi.");
     },
-    [syncRemote, currentUser, recordAudit]
+    [syncRemote, currentUser, recordAudit, notify]
+  );
+
+  const createUser = useCallback(
+    async payload => {
+      const normalizedEmail = payload.email.trim().toLowerCase();
+      if (backendConnected) {
+        const created = await api.createUser({
+          name: payload.name.trim(),
+          email: normalizedEmail,
+          password: payload.password,
+          role: payload.role === "admin" ? "admin" : "member"
+        });
+        setUsers(prev => [...prev, created]);
+        recordAudit("CREATE", "users", created.id, `Yönetici yeni üye ekledi: ${created.name} (${created.role})`);
+        notify(`${created.name} ekibe eklendi.`);
+        return created;
+      }
+
+      if (users.some(u => u.email.toLowerCase() === normalizedEmail)) {
+        throw new Error("Bu e-posta adresi zaten kayıtlı.");
+      }
+      const created = {
+        id: Date.now(),
+        name: payload.name.trim(),
+        email: normalizedEmail,
+        role: payload.role === "admin" ? "admin" : "member",
+        createdAt: new Date().toISOString()
+      };
+      setUsers(prev => [...prev, created]);
+      recordAudit("CREATE", "users", created.id, `Yönetici yeni üye ekledi: ${created.name} (${created.role})`);
+      notify(`${created.name} ekibe eklendi.`);
+      return created;
+    },
+    [backendConnected, users, recordAudit, notify]
+  );
+
+  const deleteUser = useCallback(
+    async id => {
+      if (currentUser?.id === id) {
+        throw new Error("Kendi hesabınızı silemezsiniz.");
+      }
+      if (backendConnected) {
+        await api.deleteUser(id);
+      }
+      setUsers(prev => prev.filter(u => u.id !== id));
+      recordAudit("DELETE", "users", id, `Kullanıcı #${id} silindi.`);
+      notify("Üye hesabı kaldırıldı.", "info");
+    },
+    [backendConnected, currentUser, recordAudit, notify]
+  );
+
+  const changePassword = useCallback(
+    async (currentPassword, newPassword) => {
+      if (backendConnected) {
+        const res = await api.changePassword(currentPassword, newPassword);
+        notify(res?.message || "Şifreniz güncellendi.");
+        return res;
+      }
+      if (!newPassword || newPassword.length < 4) {
+        throw new Error("Yeni şifre en az 4 karakter olmalıdır.");
+      }
+      notify("Şifre yerel oturumda güncellendi.");
+      return { message: "Şifre güncellendi." };
+    },
+    [backendConnected, notify]
   );
 
   // --- Settings ---
@@ -678,16 +766,21 @@ export function BusinessProvider({ children }) {
     async partial => {
       const next = { ...settings, ...partial };
       setSettings(next);
-      await syncRemote(() => api.updateSettings(partial));
+      if (isAdmin) {
+        await syncRemote(() => api.updateSettings(partial));
+      }
       recordAudit("UPDATE", "settings", "app", "Uygulama ayarları güncellendi.");
     },
-    [settings, syncRemote, recordAudit]
+    [settings, isAdmin, syncRemote, recordAudit]
   );
 
   const toggleTheme = useCallback(() => {
     const nextTheme = settings.theme === "dark" ? "light" : "dark";
-    updateSettings({ theme: nextTheme });
-  }, [settings.theme, updateSettings]);
+    setSettings(prev => ({ ...prev, theme: nextTheme }));
+    if (isAdmin && backendConnected) {
+      api.updateSettings({ theme: nextTheme }).catch(() => {});
+    }
+  }, [settings.theme, isAdmin, backendConnected]);
 
   const formatCurrency = useCallback(
     amount => formatMoney(amount, settings.currency),
@@ -1096,6 +1189,27 @@ export function BusinessProvider({ children }) {
     [syncRemote, recordAudit]
   );
 
+  const convertQuoteToInvoice = useCallback(
+    async quote => {
+      const created = await addInvoice({
+        type: "invoice",
+        customerId: quote.customerId,
+        customerName: quote.customerName,
+        projectId: quote.projectId,
+        projectName: quote.projectName,
+        issueDate: new Date().toISOString().slice(0, 10),
+        dueDate: quote.dueDate || "",
+        taxRate: quote.taxRate,
+        status: "Taslak",
+        items: quote.items || [],
+        notes: `${quote.invoiceNumber} numaralı tekliften oluşturuldu. ${quote.notes || ""}`.trim()
+      });
+      notify(`${quote.invoiceNumber} faturaya dönüştürüldü: ${created.invoiceNumber}`);
+      return created;
+    },
+    [addInvoice, notify]
+  );
+
   // --- Creators & Campaigns ---
   const addCreator = useCallback(
     async payload => {
@@ -1379,11 +1493,20 @@ export function BusinessProvider({ children }) {
     backendConnected,
     stats,
     notifications,
+    toasts,
+    confirmState,
+    notify,
+    dismissToast,
+    requestConfirm,
+    closeConfirm,
     formatCurrency,
     login,
     register,
     logout,
+    createUser,
     updateUserRole,
+    deleteUser,
+    changePassword,
     updateSettings,
     toggleTheme,
     addCustomer,
@@ -1408,6 +1531,7 @@ export function BusinessProvider({ children }) {
     applyRecurringExpense,
     addInvoice,
     updateInvoiceStatus,
+    convertQuoteToInvoice,
     deleteInvoice,
     addCreator,
     updateCreator,

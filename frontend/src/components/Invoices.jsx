@@ -18,7 +18,9 @@ function Invoices() {
     formatCurrency,
     addInvoice,
     updateInvoiceStatus,
-    deleteInvoice
+    convertQuoteToInvoice,
+    deleteInvoice,
+    requestConfirm
   } = useBusiness();
 
   const [type, setType] = useState("invoice");
@@ -303,6 +305,16 @@ function Invoices() {
                     <option value="Ödendi">Ödendi</option>
                   </select>
 
+                  {inv.type === "quote" && (
+                    <button
+                      type="button"
+                      className="btn-success btn-sm"
+                      onClick={() => convertQuoteToInvoice(inv)}
+                    >
+                      Faturaya Dönüştür
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     className="btn-secondary btn-sm"
@@ -315,7 +327,13 @@ function Invoices() {
                     type="button"
                     className="btn-danger btn-sm"
                     disabled={!isAdmin}
-                    onClick={() => deleteInvoice(inv.id)}
+                    onClick={() =>
+                      requestConfirm(
+                        "Belgeyi Sil",
+                        `${inv.invoiceNumber} numaralı belgeyi silmek istediğinize emin misiniz?`,
+                        () => deleteInvoice(inv.id)
+                      )
+                    }
                   >
                     Sil
                   </button>

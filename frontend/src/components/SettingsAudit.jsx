@@ -10,20 +10,42 @@ function SettingsAudit() {
     users,
     currentUser,
     isAdmin,
+    createUser,
     updateUserRole,
+    deleteUser,
+    changePassword,
+    requestConfirm,
+    notify,
     auditLogs
   } = useBusiness();
 
+  // Company settings state
   const [companyName, setCompanyName] = useState(settings.companyName || "");
   const [companyAddress, setCompanyAddress] = useState(settings.companyAddress || "");
   const [taxNumber, setTaxNumber] = useState(settings.taxNumber || "");
   const [currency, setCurrency] = useState(settings.currency || "TRY");
   const [theme, setTheme] = useState(settings.theme || "dark");
   const [savedMsg, setSavedMsg] = useState("");
+
+  // Add new team member state (Admin only)
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState("member");
+  const [memberError, setMemberError] = useState("");
+
+  // Change own password state
+  const [currPass, setCurrPass] = useState("");
+  const [nextPass, setNextPass] = useState("");
+  const [passError, setPassError] = useState("");
+  const [passMsg, setPassMsg] = useState("");
+
+  // Audit log filter
   const [logSearch, setLogSearch] = useState("");
 
   async function handleSaveSettings(e) {
     e.preventDefault();
+    if (!isAdmin) return;
     await updateSettings({
       companyName: companyName.trim() || "BizManager",
       companyAddress: companyAddress.trim(),
@@ -32,7 +54,63 @@ function SettingsAudit() {
       theme
     });
     setSavedMsg("Ayarlar kaydedildi ve tüm ekranlara uygulandı.");
+    notify("Şirket ayarları kaydedildi.");
     setTimeout(() => setSavedMsg(""), 3000);
+  }
+
+  async function handleAddMember(e) {
+    e.preventDefault();
+    setMemberError("");
+    if (!newName.trim() || !newEmail.trim() || newPassword.length < 4) {
+      setMemberError("Ad soyad, e-posta ve en az 4 karakterli şifre zorunludur.");
+      return;
+    }
+    try {
+      await createUser({
+        name: newName,
+        email: newEmail,
+        password: newPassword,
+        role: newRole
+      });
+      setNewName("");
+      setNewEmail("");
+      setNewPassword("");
+      setNewRole("member");
+    } catch (err) {
+      setMemberError(err.message || "Yeni üye eklenemedi.");
+    }
+  }
+
+  function handleDeleteMember(u) {
+    requestConfirm(
+      "Üyeyi Kaldır",
+      `"${u.name}" (${u.email}) hesabını ekipten kalıcı olarak silmek istiyor musunuz?`,
+      async () => {
+        try {
+          await deleteUser(u.id);
+        } catch (err) {
+          notify(err.message || "Üye silinemedi.", "danger");
+        }
+      }
+    );
+  }
+
+  async function handlePasswordSubmit(e) {
+    e.preventDefault();
+    setPassError("");
+    setPassMsg("");
+    if (!currPass || nextPass.length < 4) {
+      setPassError("Mevcut şifrenizi ve en az 4 karakterli yeni şifrenizi girin.");
+      return;
+    }
+    try {
+      const res = await changePassword(currPass, nextPass);
+      setPassMsg(res?.message || "Şifreniz güncellendi.");
+      setCurrPass("");
+      setNextPass("");
+    } catch (err) {
+      setPassError(err.message || "Şifre değiştirilemedi.");
+    }
   }
 
   const filteredLogs = auditLogs.filter(log => {
@@ -56,6 +134,9 @@ function SettingsAudit() {
                 Fatura başlığı, para birimi ve açık/koyu tema tercihleri.
               </p>
             </div>
+            {!isAdmin && (
+              <span className="badge badge-warning">Yalnızca Yönetici</span>
+            )}
           </div>
 
           {savedMsg && <div className="form-success">{savedMsg}</div>}
@@ -65,6 +146,7 @@ function SettingsAudit() {
               <span>Şirket / Ajans Adı</span>
               <input
                 type="text"
+                disabled={!isAdmin}
                 value={companyName}
                 onChange={e => setCompanyName(e.target.value)}
                 placeholder="Örn: BizManager Studio"
@@ -75,6 +157,7 @@ function SettingsAudit() {
               <span>Vergi / VKN Numarası (PDF Faturalarda Görünür)</span>
               <input
                 type="text"
+                disabled={!isAdmin}
                 value={taxNumber}
                 onChange={e => setTaxNumber(e.target.value)}
                 placeholder="TR 123 456 7890"
@@ -85,6 +168,7 @@ function SettingsAudit() {
               <span>Şirket Adresi</span>
               <textarea
                 rows={2}
+                disabled={!isAdmin}
                 value={companyAddress}
                 onChange={e => setCompanyAddress(e.target.value)}
                 placeholder="Şirket adresi..."
@@ -95,6 +179,7 @@ function SettingsAudit() {
               <label className="settings-field">
                 <span>Para Birimi</span>
                 <select
+                  disabled={!isAdmin}
                   value={currency}
                   onChange={e => setCurrency(e.target.value)}
                 >
@@ -105,8 +190,12 @@ function SettingsAudit() {
               </label>
 
               <label className="settings-field">
-                <span>Tema</span>
-                <select value={theme} onChange={e => setTheme(e.target.value)}>
+                <span>Varsayılan Tema</span>
+                <select
+                  disabled={!isAdmin}
+                  value={theme}
+                  onChange={e => setTheme(e.target.value)}
+                >
                   <option value="dark">Koyu Tema (Dark)</option>
                   <option value="light">Açık Tema (Light)</option>
                 </select>
@@ -114,8 +203,33 @@ function SettingsAudit() {
             </div>
 
             <div>
-              <button type="submit">Ayarları Kaydet</button>
+              <button type="submit" disabled={!isAdmin}>
+                Ayarları Kaydet
+              </button>
             </div>
+          </form>
+
+          <div className="panel-divider" />
+
+          <h4 style={{ marginBottom: 10 }}>🔒 Şifremi Değiştir</h4>
+          {passError && <div className="form-error">{passError}</div>}
+          {passMsg && <div className="form-success">{passMsg}</div>}
+          <form className="password-form" onSubmit={handlePasswordSubmit}>
+            <input
+              type="password"
+              placeholder="Mevcut şifre"
+              value={currPass}
+              onChange={e => setCurrPass(e.target.value)}
+            />
+            <input
+              type="password"
+              placeholder="Yeni şifre (en az 4 karakter)"
+              value={nextPass}
+              onChange={e => setNextPass(e.target.value)}
+            />
+            <button type="submit" className="btn-secondary">
+              Şifreyi Güncelle
+            </button>
           </form>
         </div>
 
@@ -124,13 +238,50 @@ function SettingsAudit() {
             <div>
               <h3>Ekip ve Rol Yönetimi ({users.length})</h3>
               <p className="panel-subtitle">
-                Yöneticiler silme ve rol değiştirme yetkisine sahiptir.
+                Yöneticiler yeni üye ekleyebilir, rol değiştirebilir veya üye silebilir.
               </p>
             </div>
             <span className={`badge ${isAdmin ? "badge-success" : "badge-info"}`}>
               Rolünüz: {isAdmin ? "Yönetici" : "Ekip Üyesi"}
             </span>
           </div>
+
+          {isAdmin && (
+            <form className="add-member-box" onSubmit={handleAddMember}>
+              <h4>➕ Yeni Üye Ekle</h4>
+              {memberError && <div className="form-error">{memberError}</div>}
+              <div className="add-member-grid">
+                <input
+                  type="text"
+                  placeholder="Ad Soyad *"
+                  value={newName}
+                  onChange={e => setNewName(e.target.value)}
+                />
+                <input
+                  type="email"
+                  placeholder="E-posta *"
+                  value={newEmail}
+                  onChange={e => setNewEmail(e.target.value)}
+                />
+                <input
+                  type="password"
+                  placeholder="Geçici şifre *"
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                />
+                <select
+                  value={newRole}
+                  onChange={e => setNewRole(e.target.value)}
+                >
+                  <option value="member">Ekip Üyesi</option>
+                  <option value="admin">Yönetici (Admin)</option>
+                </select>
+              </div>
+              <button type="submit" className="btn-success btn-sm">
+                Üyeyi Ekibe Ekle
+              </button>
+            </form>
+          )}
 
           <div className="mini-list">
             {users.map(u => (
@@ -141,24 +292,35 @@ function SettingsAudit() {
                   </div>
                   <div className="mini-row-sub">{u.email}</div>
                 </div>
-                {isAdmin && currentUser?.id !== u.id ? (
-                  <select
-                    value={u.role}
-                    onChange={e => updateUserRole(u.id, e.target.value)}
-                    aria-label={`${u.name} rolü`}
-                  >
-                    <option value="admin">Yönetici</option>
-                    <option value="member">Ekip Üyesi</option>
-                  </select>
-                ) : (
-                  <span
-                    className={`badge ${
-                      u.role === "admin" ? "badge-success" : "badge-neutral"
-                    }`}
-                  >
-                    {u.role === "admin" ? "Yönetici" : "Ekip Üyesi"}
-                  </span>
-                )}
+                <div className="member-row-actions">
+                  {isAdmin && currentUser?.id !== u.id ? (
+                    <>
+                      <select
+                        value={u.role}
+                        onChange={e => updateUserRole(u.id, e.target.value)}
+                        aria-label={`${u.name} rolü`}
+                      >
+                        <option value="admin">Yönetici</option>
+                        <option value="member">Ekip Üyesi</option>
+                      </select>
+                      <button
+                        type="button"
+                        className="btn-danger btn-sm"
+                        onClick={() => handleDeleteMember(u)}
+                      >
+                        Sil
+                      </button>
+                    </>
+                  ) : (
+                    <span
+                      className={`badge ${
+                        u.role === "admin" ? "badge-success" : "badge-neutral"
+                      }`}
+                    >
+                      {u.role === "admin" ? "Yönetici" : "Ekip Üyesi"}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

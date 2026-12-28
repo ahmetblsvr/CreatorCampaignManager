@@ -21,8 +21,19 @@ public class FinanceController : ControllerBase
 
     // --- Transactions ---
     [HttpGet("transactions")]
-    public async Task<IActionResult> GetTransactions() =>
-        Ok(await _db.Transactions.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id).ToListAsync());
+    public async Task<IActionResult> GetTransactions([FromQuery] string? type, [FromQuery] string? category)
+    {
+        var query = _db.Transactions.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(type) && type != "all")
+        {
+            query = query.Where(t => t.Type == type);
+        }
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            query = query.Where(t => t.Category == category);
+        }
+        return Ok(await query.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id).ToListAsync());
+    }
 
     [HttpPost("transactions")]
     public async Task<IActionResult> CreateTransaction([FromBody] TransactionRecord input)

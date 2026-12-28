@@ -10,10 +10,13 @@
 | Metot | Yol | Açıklama |
 | :--- | :--- | :--- |
 | `POST` | `/api/auth/login` | E-posta/şifre ile giriş yapar ve JWT Bearer token döner |
-| `POST` | `/api/auth/register` | Yeni kullanıcı oluşturur (`admin` veya `member`) |
+| `POST` | `/api/auth/register` | Yeni kullanıcı oluşturur |
+| `POST` | `/api/auth/change-password` | Giriş yapan kullanıcının şifresini değiştirir |
 | `GET` | `/api/auth/me` | `Authorization: Bearer <token>` ile aktif kullanıcıyı döner |
 | `GET` | `/api/users` | Kullanıcı listesini döner |
+| `POST` | `/api/users` | Yönetici yeni ekip üyesi veya yönetici ekler *(Admin)* |
 | `PUT` | `/api/users/{id}` | Kullanıcı rolünü değiştirir *(Admin)* |
+| `DELETE` | `/api/users/{id}` | Kullanıcı hesabını siler *(Admin — kendi veya son admin silinemez)* |
 
 ## Sistem, Ayarlar ve Audit Log
 

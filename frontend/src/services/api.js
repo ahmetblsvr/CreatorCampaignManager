@@ -63,11 +63,25 @@ export const api = {
       body: JSON.stringify({ name, email, password, role })
     }),
   getMe: () => fetchWithTimeout(`${API_BASE}/auth/me`),
+  changePassword: (currentPassword, newPassword) =>
+    fetchWithTimeout(`${API_BASE}/auth/change-password`, {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword })
+    }),
   getUsers: () => fetchWithTimeout(`${API_BASE}/users`),
+  createUser: payload =>
+    fetchWithTimeout(`${API_BASE}/users`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
   updateUserRole: (id, role) =>
     fetchWithTimeout(`${API_BASE}/users/${id}`, {
       method: "PUT",
       body: JSON.stringify({ role })
+    }),
+  deleteUser: id =>
+    fetchWithTimeout(`${API_BASE}/users/${id}`, {
+      method: "DELETE"
     }),
   getBootstrap: () => fetchWithTimeout(`${API_BASE}/bootstrap`),
   replaceBootstrap: payload =>

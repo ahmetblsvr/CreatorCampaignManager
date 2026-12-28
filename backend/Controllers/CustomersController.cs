@@ -20,8 +20,24 @@ public class CustomersController : ControllerBase
     }
 
     [HttpGet("customers")]
-    public async Task<IActionResult> GetCustomers() =>
-        Ok(await _db.Customers.OrderByDescending(c => c.Id).ToListAsync());
+    public async Task<IActionResult> GetCustomers([FromQuery] string? search, [FromQuery] string? status)
+    {
+        var query = _db.Customers.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status) && status != "Tümü")
+        {
+            query = query.Where(c => c.Status == status);
+        }
+        var list = await query.OrderByDescending(c => c.Id).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim().ToLowerInvariant();
+            list = list.Where(c =>
+                c.Name.ToLowerInvariant().Contains(q) ||
+                c.Company.ToLowerInvariant().Contains(q) ||
+                c.Email.ToLowerInvariant().Contains(q)).ToList();
+        }
+        return Ok(list);
+    }
 
     [HttpGet("customers/{id:long}")]
     public async Task<IActionResult> GetCustomer(long id)
@@ -110,7 +126,7 @@ public class CustomersController : ControllerBase
             return BadRequest(new { error = "Müşteri ID ve not içeriği zorunludur." });
         }
 
-        var (actorName, _) = AuditService.GetActor(User);
+        var (_, actorName, _) = AuditService.GetActor(User);
         var note = new CustomerNote
         {
             Id = input.Id > 0 ? input.Id : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
