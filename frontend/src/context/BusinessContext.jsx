@@ -48,6 +48,7 @@ const DEFAULT_USERS = [
     name: "Ahmet Yönetici",
     email: "admin@bizmanager.com",
     role: "admin",
+    approvalStatus: "Approved",
     createdAt: new Date().toISOString()
   },
   {
@@ -55,6 +56,7 @@ const DEFAULT_USERS = [
     name: "Zeynep Ekip",
     email: "ekip@bizmanager.com",
     role: "member",
+    approvalStatus: "Approved",
     createdAt: new Date().toISOString()
   }
 ];
@@ -640,7 +642,18 @@ export function BusinessProvider({ children }) {
       if (!matched) {
         throw new Error("Kullanıcı bulunamadı. Demo hesapları kullanabilirsiniz.");
       }
+      if (matched.approvalStatus === "Pending") {
+        throw new Error(
+          "Hesabınız henüz yönetici tarafından onaylanmadı. Yönetici onayından sonra giriş yapabilirsiniz."
+        );
+      }
+      if (matched.approvalStatus === "Rejected") {
+        throw new Error("Hesap başvurunuz yönetici tarafından reddedildi.");
+      }
       if (demoPasswords[normalized] && password !== demoPasswords[normalized]) {
+        throw new Error("Şifre hatalı.");
+      }
+      if (matched.localPassword && password !== matched.localPassword) {
         throw new Error("Şifre hatalı.");
       }
       setCurrentUser(matched);
@@ -651,14 +664,23 @@ export function BusinessProvider({ children }) {
   );
 
   const register = useCallback(
-    async (name, email, password, role = "member") => {
+    async (name, email, password) => {
       const normalized = email.trim().toLowerCase();
       if (backendConnected) {
-        const res = await api.register(name, normalized, password, role);
+        const res = await api.register(name, normalized, password, "member");
+        if (res.pendingApproval) {
+          await hydrateFromBackend();
+          return {
+            pendingApproval: true,
+            message:
+              res.message ||
+              "Hesap başvurunuz alındı. Yönetici onayladıktan sonra giriş yapabilirsiniz."
+          };
+        }
         setAuthToken(res.token);
         setCurrentUser(res.user);
         await hydrateFromBackend();
-        return res.user;
+        return { pendingApproval: false, user: res.user };
       }
       if (users.some(u => u.email.toLowerCase() === normalized)) {
         throw new Error("Bu e-posta zaten kayıtlı.");
@@ -667,13 +689,23 @@ export function BusinessProvider({ children }) {
         id: Date.now(),
         name: name.trim(),
         email: normalized,
-        role: role === "admin" ? "admin" : "member",
+        localPassword: password,
+        role: "member",
+        approvalStatus: "Pending",
         createdAt: new Date().toISOString()
       };
       setUsers(prev => [...prev, created]);
-      setCurrentUser(created);
-      recordAudit("REGISTER", "users", created.id, `Yeni kullanıcı: ${created.name}`);
-      return created;
+      recordAudit(
+        "REGISTER",
+        "users",
+        created.id,
+        `Yeni hesap başvurusu alındı (Onay bekliyor): ${created.name}`
+      );
+      return {
+        pendingApproval: true,
+        message:
+          "Hesap başvurunuz alındı. Yönetici onayladıktan sonra giriş yapabilirsiniz."
+      };
     },
     [backendConnected, hydrateFromBackend, users, recordAudit]
   );
@@ -719,7 +751,9 @@ export function BusinessProvider({ children }) {
         id: Date.now(),
         name: payload.name.trim(),
         email: normalizedEmail,
+        localPassword: payload.password,
         role: payload.role === "admin" ? "admin" : "member",
+        approvalStatus: "Approved",
         createdAt: new Date().toISOString()
       };
       setUsers(prev => [...prev, created]);
@@ -743,6 +777,38 @@ export function BusinessProvider({ children }) {
       notify("Üye hesabı kaldırıldı.", "info");
     },
     [backendConnected, currentUser, recordAudit, notify]
+  );
+
+  const approveUser = useCallback(
+    async id => {
+      if (backendConnected) {
+        const updated = await api.approveUser(id);
+        setUsers(prev => prev.map(u => (u.id === id ? updated : u)));
+      } else {
+        setUsers(prev =>
+          prev.map(u => (u.id === id ? { ...u, approvalStatus: "Approved" } : u))
+        );
+      }
+      recordAudit("APPROVE", "users", id, `Yönetici kullanıcı #${id} başvurusunu onayladı.`);
+      notify("Hesap başvurusu onaylandı.");
+    },
+    [backendConnected, recordAudit, notify]
+  );
+
+  const rejectUser = useCallback(
+    async id => {
+      if (backendConnected) {
+        const updated = await api.rejectUser(id);
+        setUsers(prev => prev.map(u => (u.id === id ? updated : u)));
+      } else {
+        setUsers(prev =>
+          prev.map(u => (u.id === id ? { ...u, approvalStatus: "Rejected" } : u))
+        );
+      }
+      recordAudit("REJECT", "users", id, `Yönetici kullanıcı #${id} başvurusunu reddetti.`);
+      notify("Hesap başvurusu reddedildi.", "info");
+    },
+    [backendConnected, recordAudit, notify]
   );
 
   const changePassword = useCallback(
@@ -1402,6 +1468,20 @@ export function BusinessProvider({ children }) {
   const notifications = useMemo(() => {
     const alerts = [];
 
+    if (isAdmin) {
+      users
+        .filter(u => u.approvalStatus === "Pending")
+        .forEach(u => {
+          alerts.push({
+            id: `pending-user-${u.id}`,
+            severity: "warning",
+            page: "settings",
+            title: `Onay Bekleyen Hesap: ${u.name}`,
+            detail: `${u.email} · Yönetici onayı bekliyor`
+          });
+        });
+    }
+
     tasks.forEach(t => {
       if (t.completed || !t.dueDate) return;
       const diff = daysUntil(t.dueDate);
@@ -1473,7 +1553,7 @@ export function BusinessProvider({ children }) {
     });
 
     return alerts;
-  }, [tasks, projects, invoices, campaigns]);
+  }, [isAdmin, users, tasks, projects, invoices, campaigns]);
 
   const value = {
     currentUser,
@@ -1506,6 +1586,8 @@ export function BusinessProvider({ children }) {
     createUser,
     updateUserRole,
     deleteUser,
+    approveUser,
+    rejectUser,
     changePassword,
     updateSettings,
     toggleTheme,

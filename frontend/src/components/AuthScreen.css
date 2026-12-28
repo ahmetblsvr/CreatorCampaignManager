@@ -75,6 +75,16 @@
   font-weight: 500;
 }
 
+.auth-approval-note {
+  background-color: var(--warning-soft);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--warning-text);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .auth-demo {
   margin-top: 22px;
   padding-top: 18px;

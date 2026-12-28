@@ -13,11 +13,16 @@ function SettingsAudit() {
     createUser,
     updateUserRole,
     deleteUser,
+    approveUser,
+    rejectUser,
     changePassword,
     requestConfirm,
     notify,
     auditLogs
   } = useBusiness();
+
+  const pendingUsers = users.filter(u => u.approvalStatus === "Pending");
+  const activeUsers = users.filter(u => u.approvalStatus !== "Pending");
 
   // Company settings state
   const [companyName, setCompanyName] = useState(settings.companyName || "");
@@ -246,6 +251,40 @@ function SettingsAudit() {
             </span>
           </div>
 
+          {isAdmin && pendingUsers.length > 0 && (
+            <div className="pending-approvals-box">
+              <h4>⏳ Onay Bekleyen Hesap Başvuruları ({pendingUsers.length})</h4>
+              <div className="mini-list">
+                {pendingUsers.map(u => (
+                  <div className="mini-row" key={u.id}>
+                    <div>
+                      <div className="mini-row-title">{u.name}</div>
+                      <div className="mini-row-sub">
+                        {u.email} · Başvuru: {formatDateTime(u.createdAt)}
+                      </div>
+                    </div>
+                    <div className="member-row-actions">
+                      <button
+                        type="button"
+                        className="btn-success btn-sm"
+                        onClick={() => approveUser(u.id)}
+                      >
+                        Onayla
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger btn-sm"
+                        onClick={() => rejectUser(u.id)}
+                      >
+                        Reddet
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {isAdmin && (
             <form className="add-member-box" onSubmit={handleAddMember}>
               <h4>➕ Yeni Üye Ekle</h4>
@@ -284,45 +323,61 @@ function SettingsAudit() {
           )}
 
           <div className="mini-list">
-            {users.map(u => (
-              <div className="mini-row" key={u.id}>
-                <div>
-                  <div className="mini-row-title">
-                    {u.name} {currentUser?.id === u.id ? "(Siz)" : ""}
+            {activeUsers.map(u => {
+              const isRejected = u.approvalStatus === "Rejected";
+              return (
+                <div className="mini-row" key={u.id}>
+                  <div>
+                    <div className="mini-row-title">
+                      {u.name} {currentUser?.id === u.id ? "(Siz)" : ""}{" "}
+                      {isRejected && (
+                        <span className="badge badge-danger">Reddedildi</span>
+                      )}
+                    </div>
+                    <div className="mini-row-sub">{u.email}</div>
                   </div>
-                  <div className="mini-row-sub">{u.email}</div>
-                </div>
-                <div className="member-row-actions">
-                  {isAdmin && currentUser?.id !== u.id ? (
-                    <>
-                      <select
-                        value={u.role}
-                        onChange={e => updateUserRole(u.id, e.target.value)}
-                        aria-label={`${u.name} rolü`}
+                  <div className="member-row-actions">
+                    {isAdmin && currentUser?.id !== u.id ? (
+                      <>
+                        {isRejected ? (
+                          <button
+                            type="button"
+                            className="btn-success btn-sm"
+                            onClick={() => approveUser(u.id)}
+                          >
+                            Onayla
+                          </button>
+                        ) : (
+                          <select
+                            value={u.role}
+                            onChange={e => updateUserRole(u.id, e.target.value)}
+                            aria-label={`${u.name} rolü`}
+                          >
+                            <option value="admin">Yönetici</option>
+                            <option value="member">Ekip Üyesi</option>
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          className="btn-danger btn-sm"
+                          onClick={() => handleDeleteMember(u)}
+                        >
+                          Sil
+                        </button>
+                      </>
+                    ) : (
+                      <span
+                        className={`badge ${
+                          u.role === "admin" ? "badge-success" : "badge-neutral"
+                        }`}
                       >
-                        <option value="admin">Yönetici</option>
-                        <option value="member">Ekip Üyesi</option>
-                      </select>
-                      <button
-                        type="button"
-                        className="btn-danger btn-sm"
-                        onClick={() => handleDeleteMember(u)}
-                      >
-                        Sil
-                      </button>
-                    </>
-                  ) : (
-                    <span
-                      className={`badge ${
-                        u.role === "admin" ? "badge-success" : "badge-neutral"
-                      }`}
-                    >
-                      {u.role === "admin" ? "Yönetici" : "Ekip Üyesi"}
-                    </span>
-                  )}
+                        {u.role === "admin" ? "Yönetici" : "Ekip Üyesi"}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

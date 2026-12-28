@@ -22,6 +22,16 @@ public class AuthController : ControllerBase
         _audit = audit;
     }
 
+    private static UserPublicDto ToDto(AppUser u) => new()
+    {
+        Id = u.Id,
+        Name = u.Name,
+        Email = u.Email,
+        Role = u.Role,
+        ApprovalStatus = string.IsNullOrWhiteSpace(u.ApprovalStatus) ? "Approved" : u.ApprovalStatus,
+        CreatedAt = u.CreatedAt
+    };
+
     [HttpPost("auth/login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
@@ -30,6 +40,22 @@ public class AuthController : ControllerBase
         if (user is null || !_auth.VerifyPassword(request.Password, user.PasswordHash))
         {
             return Unauthorized(new { error = "E-posta veya şifre hatalı." });
+        }
+
+        if (string.Equals(user.ApprovalStatus, "Pending", StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusCode(403, new
+            {
+                error = "Hesabınız henüz yönetici tarafından onaylanmadı. Yönetici onayından sonra giriş yapabilirsiniz."
+            });
+        }
+
+        if (string.Equals(user.ApprovalStatus, "Rejected", StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusCode(403, new
+            {
+                error = "Hesap başvurunuz yönetici tarafından reddedildi."
+            });
         }
 
         var token = _auth.CreateJwtToken(user);
@@ -49,14 +75,7 @@ public class AuthController : ControllerBase
         return Ok(new
         {
             token,
-            user = new UserPublicDto
-            {
-                Id = user.Id,
-                Name = user.Name,
-                Email = user.Email,
-                Role = user.Role,
-                CreatedAt = user.CreatedAt
-            }
+            user = ToDto(user)
         });
     }
 
@@ -65,9 +84,6 @@ public class AuthController : ControllerBase
     {
         var name = request.Name.Trim();
         var email = request.Email.Trim().ToLowerInvariant();
-        // Self-registration defaults to member for security unless no users exist yet
-        var hasUsers = await _db.Users.AnyAsync();
-        var role = !hasUsers ? "admin" : (request.Role == "admin" ? "admin" : "member");
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || request.Password.Length < 4)
         {
@@ -79,6 +95,11 @@ public class AuthController : ControllerBase
             return Conflict(new { error = "Bu e-posta adresi zaten kayıtlı." });
         }
 
+        // Self-registration ALWAYS creates a Pending member awaiting Admin approval (unless DB has zero users)
+        var hasUsers = await _db.Users.AnyAsync();
+        var role = hasUsers ? "member" : "admin";
+        var approvalStatus = hasUsers ? "Pending" : "Approved";
+
         var user = new AppUser
         {
             Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
@@ -86,13 +107,11 @@ public class AuthController : ControllerBase
             Email = email,
             PasswordHash = _auth.HashPassword(request.Password),
             Role = role,
+            ApprovalStatus = approvalStatus,
             CreatedAt = DateTime.UtcNow.ToString("O")
         };
 
         _db.Users.Add(user);
-        await _db.SaveChangesAsync();
-
-        var token = _auth.CreateJwtToken(user);
         _db.AuditLogs.Add(new AuditLog
         {
             Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Random.Shared.Next(1, 999),
@@ -101,22 +120,29 @@ public class AuthController : ControllerBase
             Action = "REGISTER",
             Entity = "users",
             EntityId = user.Id.ToString(),
-            Summary = $"Yeni kullanıcı kaydoldu: {user.Name} ({user.Role})",
+            Summary = approvalStatus == "Pending"
+                ? $"Yeni hesap başvurusu alındı (Yönetici onayı bekliyor): {user.Name} ({user.Email})"
+                : $"İlk yönetici hesabı oluşturuldu: {user.Name}",
             CreatedAt = DateTime.UtcNow.ToString("O")
         });
         await _db.SaveChangesAsync();
 
+        if (approvalStatus == "Pending")
+        {
+            return StatusCode(201, new
+            {
+                pendingApproval = true,
+                message = "Hesap başvurunuz alındı. Yönetici onayladıktan sonra giriş yapabilirsiniz.",
+                user = ToDto(user)
+            });
+        }
+
+        var token = _auth.CreateJwtToken(user);
         return StatusCode(201, new
         {
+            pendingApproval = false,
             token,
-            user = new UserPublicDto
-            {
-                Id = user.Id,
-                Name = user.Name,
-                Email = user.Email,
-                Role = user.Role,
-                CreatedAt = user.CreatedAt
-            }
+            user = ToDto(user)
         });
     }
 
@@ -164,7 +190,8 @@ public class AuthController : ControllerBase
                 id = long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0,
                 name = User.FindFirstValue(ClaimTypes.Name) ?? "",
                 email = User.FindFirstValue(ClaimTypes.Email) ?? "",
-                role = User.FindFirstValue(ClaimTypes.Role) ?? "member"
+                role = User.FindFirstValue(ClaimTypes.Role) ?? "member",
+                approvalStatus = "Approved"
             }
         });
     }
@@ -174,14 +201,7 @@ public class AuthController : ControllerBase
     {
         var users = await _db.Users
             .OrderBy(u => u.Id)
-            .Select(u => new UserPublicDto
-            {
-                Id = u.Id,
-                Name = u.Name,
-                Email = u.Email,
-                Role = u.Role,
-                CreatedAt = u.CreatedAt
-            })
+            .Select(u => ToDto(u))
             .ToListAsync();
         return Ok(users);
     }
@@ -215,6 +235,7 @@ public class AuthController : ControllerBase
             Email = email,
             PasswordHash = _auth.HashPassword(request.Password),
             Role = role,
+            ApprovalStatus = "Approved",
             CreatedAt = DateTime.UtcNow.ToString("O")
         };
 
@@ -222,14 +243,43 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
         await _audit.LogAsync(User, "CREATE", "users", user.Id, $"Yönetici yeni üye ekledi: {user.Name} ({user.Role})");
 
-        return StatusCode(201, new UserPublicDto
+        return StatusCode(201, ToDto(user));
+    }
+
+    [HttpPost("users/{id:long}/approve")]
+    public async Task<IActionResult> ApproveUser(long id)
+    {
+        if (!AuditService.IsAdmin(User))
         {
-            Id = user.Id,
-            Name = user.Name,
-            Email = user.Email,
-            Role = user.Role,
-            CreatedAt = user.CreatedAt
-        });
+            return StatusCode(403, new { error = "Hesap onaylamak için yönetici yetkisi gerekir." });
+        }
+
+        var user = await _db.Users.FindAsync(id);
+        if (user is null) return NotFound(new { error = "Kullanıcı bulunamadı." });
+
+        user.ApprovalStatus = "Approved";
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync(User, "APPROVE", "users", id, $"Yönetici hesap başvurusunu onayladı: {user.Name} ({user.Email})");
+
+        return Ok(ToDto(user));
+    }
+
+    [HttpPost("users/{id:long}/reject")]
+    public async Task<IActionResult> RejectUser(long id)
+    {
+        if (!AuditService.IsAdmin(User))
+        {
+            return StatusCode(403, new { error = "Hesap reddetmek için yönetici yetkisi gerekir." });
+        }
+
+        var user = await _db.Users.FindAsync(id);
+        if (user is null) return NotFound(new { error = "Kullanıcı bulunamadı." });
+
+        user.ApprovalStatus = "Rejected";
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync(User, "REJECT", "users", id, $"Yönetici hesap başvurusunu reddetti: {user.Name} ({user.Email})");
+
+        return Ok(ToDto(user));
     }
 
     [HttpPut("users/{id:long}")]
@@ -246,10 +296,10 @@ public class AuthController : ControllerBase
         var nextRole = request.Role == "admin" ? "admin" : "member";
         if (user.Role == "admin" && nextRole != "admin")
         {
-            var adminCount = await _db.Users.CountAsync(u => u.Role == "admin");
+            var adminCount = await _db.Users.CountAsync(u => u.Role == "admin" && u.ApprovalStatus == "Approved");
             if (adminCount <= 1)
             {
-                return BadRequest(new { error = "Sistemde en az bir yönetici kalmalıdır." });
+                return BadRequest(new { error = "Sistemde en az bir onaylı yönetici kalmalıdır." });
             }
         }
 
@@ -257,14 +307,7 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
         await _audit.LogAsync(User, "UPDATE", "users", id, $"{user.Name} rolü '{user.Role}' olarak güncellendi.");
 
-        return Ok(new UserPublicDto
-        {
-            Id = user.Id,
-            Name = user.Name,
-            Email = user.Email,
-            Role = user.Role,
-            CreatedAt = user.CreatedAt
-        });
+        return Ok(ToDto(user));
     }
 
     [HttpDelete("users/{id:long}")]
@@ -284,9 +327,9 @@ public class AuthController : ControllerBase
         var user = await _db.Users.FindAsync(id);
         if (user is null) return NotFound(new { error = "Kullanıcı bulunamadı." });
 
-        if (user.Role == "admin")
+        if (user.Role == "admin" && user.ApprovalStatus == "Approved")
         {
-            var adminCount = await _db.Users.CountAsync(u => u.Role == "admin");
+            var adminCount = await _db.Users.CountAsync(u => u.Role == "admin" && u.ApprovalStatus == "Approved");
             if (adminCount <= 1)
             {
                 return BadRequest(new { error = "Son yönetici hesabı silinemez." });
@@ -297,16 +340,6 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
         await _audit.LogAsync(User, "DELETE", "users", id, $"Kullanıcı silindi: {user.Name} ({user.Email})");
 
-        return Ok(new
-        {
-            deleted = new UserPublicDto
-            {
-                Id = user.Id,
-                Name = user.Name,
-                Email = user.Email,
-                Role = user.Role,
-                CreatedAt = user.CreatedAt
-            }
-        });
+        return Ok(new { deleted = ToDto(user) });
     }
 }

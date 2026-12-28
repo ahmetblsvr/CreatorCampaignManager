@@ -95,6 +95,7 @@ public class SystemController : ControllerBase
                 Name = u.Name,
                 Email = u.Email,
                 Role = u.Role,
+                ApprovalStatus = string.IsNullOrWhiteSpace(u.ApprovalStatus) ? "Approved" : u.ApprovalStatus,
                 CreatedAt = u.CreatedAt
             }).ToListAsync()
         });

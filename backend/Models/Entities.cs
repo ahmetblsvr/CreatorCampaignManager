@@ -22,6 +22,9 @@ public class AppUser
     [Required, MaxLength(30)]
     public string Role { get; set; } = "member";
 
+    [Required, MaxLength(20)]
+    public string ApprovalStatus { get; set; } = "Approved";
+
     public string CreatedAt { get; set; } = DateTime.UtcNow.ToString("O");
 }
 

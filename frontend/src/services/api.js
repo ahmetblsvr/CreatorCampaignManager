@@ -83,6 +83,14 @@ export const api = {
     fetchWithTimeout(`${API_BASE}/users/${id}`, {
       method: "DELETE"
     }),
+  approveUser: id =>
+    fetchWithTimeout(`${API_BASE}/users/${id}/approve`, {
+      method: "POST"
+    }),
+  rejectUser: id =>
+    fetchWithTimeout(`${API_BASE}/users/${id}/reject`, {
+      method: "POST"
+    }),
   getBootstrap: () => fetchWithTimeout(`${API_BASE}/bootstrap`),
   replaceBootstrap: payload =>
     fetchWithTimeout(`${API_BASE}/bootstrap`, {

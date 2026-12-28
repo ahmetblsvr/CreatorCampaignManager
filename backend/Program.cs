@@ -94,6 +94,14 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var authService = scope.ServiceProvider.GetRequiredService<AuthService>();
     db.Database.EnsureCreated();
+    try
+    {
+        db.Database.ExecuteSqlRaw("ALTER TABLE users ADD COLUMN ApprovalStatus TEXT NOT NULL DEFAULT 'Approved';");
+    }
+    catch
+    {
+        // Column already exists
+    }
     DbInitializer.Seed(db, authService);
 }
 

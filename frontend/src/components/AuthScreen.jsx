@@ -8,13 +8,14 @@ function AuthScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("admin@bizmanager.com");
   const [password, setPassword] = useState("admin123");
-  const [role, setRole] = useState("member");
   const [error, setError] = useState("");
+  const [infoMessage, setInfoMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
+    setInfoMessage("");
     setLoading(true);
     try {
       if (mode === "login") {
@@ -23,7 +24,15 @@ function AuthScreen() {
         if (!name.trim() || !email.trim() || password.length < 4) {
           throw new Error("Ad, e-posta ve en az 4 karakterli şifre zorunludur.");
         }
-        await register(name, email, password, role);
+        const res = await register(name, email, password);
+        if (res?.pendingApproval) {
+          setInfoMessage(
+            res.message ||
+              "Hesap başvurunuz alındı. Yönetici onayladıktan sonra giriş yapabilirsiniz."
+          );
+          setMode("login");
+          setPassword("");
+        }
       }
     } catch (err) {
       setError(err.message || "İşlem gerçekleştirilemedi.");
@@ -34,6 +43,7 @@ function AuthScreen() {
 
   async function quickLogin(demoEmail, demoPass) {
     setError("");
+    setInfoMessage("");
     setLoading(true);
     try {
       await login(demoEmail, demoPass);
@@ -72,27 +82,35 @@ function AuthScreen() {
             onClick={() => {
               setMode("register");
               setError("");
+              setInfoMessage("");
               setEmail("");
               setPassword("");
             }}
           >
-            Yeni Hesap
+            Hesap Başvurusu
           </button>
         </div>
 
         {error && <div className="form-error">{error}</div>}
+        {infoMessage && <div className="form-success">{infoMessage}</div>}
 
         <form className="auth-form" onSubmit={handleSubmit}>
           {mode === "register" && (
-            <label className="auth-field">
-              <span>Ad Soyad</span>
-              <input
-                type="text"
-                placeholder="Örn: Deniz Yılmaz"
-                value={name}
-                onChange={e => setName(e.target.value)}
-              />
-            </label>
+            <>
+              <div className="auth-approval-note">
+                ⏳ Yeni hesap başvuruları <strong>Ekip Üyesi</strong> olarak kaydedilir ve{" "}
+                <strong>Yönetici Onayı</strong> sonrasında giriş yapabilir.
+              </div>
+              <label className="auth-field">
+                <span>Ad Soyad</span>
+                <input
+                  type="text"
+                  placeholder="Örn: Deniz Yılmaz"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                />
+              </label>
+            </>
           )}
 
           <label className="auth-field">
@@ -115,22 +133,12 @@ function AuthScreen() {
             />
           </label>
 
-          {mode === "register" && (
-            <label className="auth-field">
-              <span>Rol</span>
-              <select value={role} onChange={e => setRole(e.target.value)}>
-                <option value="member">Ekip Üyesi (Ekleme / Düzenleme)</option>
-                <option value="admin">Yönetici (Tam Yetki)</option>
-              </select>
-            </label>
-          )}
-
           <button type="submit" disabled={loading}>
             {loading
               ? "İşleniyor..."
               : mode === "login"
                 ? "Panele Giriş Yap"
-                : "Hesap Oluştur"}
+                : "Onaya Gönder"}
           </button>
         </form>
 

@@ -45,6 +45,23 @@
   gap: 10px;
 }
 
+.pending-approvals-box {
+  background-color: var(--warning-soft);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pending-approvals-box h4 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--warning-text);
+}
+
 .add-member-box h4 {
   margin: 0;
   font-size: 14px;
