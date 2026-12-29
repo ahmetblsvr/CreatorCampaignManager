@@ -94,7 +94,7 @@ function Header({ activePage, onToggleMenu, onNavigate, onOpenSearch }) {
         >
           ☰
         </button>
-        <div>
+        <div className="header-title-wrap">
           <h2>{meta.title}</h2>
           <p>{meta.subtitle}</p>
         </div>
@@ -109,6 +109,16 @@ function Header({ activePage, onToggleMenu, onNavigate, onOpenSearch }) {
         >
           <span>🔍 Ara...</span>
           <kbd>Ctrl+K</kbd>
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn mobile-search-btn"
+          onClick={onOpenSearch}
+          title="Hızlı arama"
+          aria-label="Hızlı arama"
+        >
+          🔍
         </button>
 
         <div

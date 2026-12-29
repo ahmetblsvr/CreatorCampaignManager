@@ -356,7 +356,7 @@ function Reports() {
                     y={y + 4}
                     textAnchor="end"
                     fill="var(--text-muted)"
-                    fontSize="10"
+                    fontSize="11.5"
                   >
                     {Math.round((maxMonthlyVal * tick) / 1000)}B
                   </text>
@@ -399,7 +399,7 @@ function Reports() {
                     y={chartH - 10}
                     textAnchor="middle"
                     fill="var(--text-secondary)"
-                    fontSize="11"
+                    fontSize="12"
                   >
                     {m.label}
                   </text>

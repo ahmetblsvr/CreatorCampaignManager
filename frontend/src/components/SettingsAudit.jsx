@@ -395,7 +395,7 @@ function SettingsAudit() {
             placeholder="İşlem, kullanıcı veya modül ara..."
             value={logSearch}
             onChange={e => setLogSearch(e.target.value)}
-            style={{ minWidth: 240 }}
+            style={{ width: "100%", maxWidth: 280 }}
           />
         </div>
 

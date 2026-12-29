@@ -218,4 +218,25 @@
   .invoice-line-row {
     grid-template-columns: 1fr 1fr;
   }
+
+  .invoice-line-row > input:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .invoice-row-info {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .sheet-header {
+    flex-direction: column;
+  }
+
+  .sheet-header > div:last-child {
+    text-align: left !important;
+  }
+
+  .print-toolbar {
+    flex-wrap: wrap;
+  }
 }

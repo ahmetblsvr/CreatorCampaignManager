@@ -2,6 +2,7 @@
   display: flex;
   min-height: 100vh;
   background-color: var(--bg-page);
+  overflow-x: clip;
 }
 
 /* Sidebar */
@@ -163,8 +164,14 @@
 .header-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
+  flex: 1;
+}
+
+.header-title-wrap {
+  min-width: 0;
+  flex: 1;
 }
 
 .menu-toggle {
@@ -172,25 +179,36 @@
   background-color: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  padding: 8px 12px;
+  padding: 7px 11px;
   font-size: 18px;
+  flex-shrink: 0;
+}
+
+.mobile-search-btn {
+  display: none;
 }
 
 .top-header h2 {
   margin: 0 0 3px;
   font-size: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .top-header p {
   margin: 0;
   color: var(--text-secondary);
   font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -875,6 +893,104 @@
 @media (max-width: 1020px) {
   .quick-search-btn {
     display: none;
+  }
+
+  .mobile-search-btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-header {
+    min-height: 60px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .top-header h2 {
+    font-size: 16px;
+    margin: 0;
+  }
+
+  .top-header p {
+    display: none;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .user-avatar {
+    display: none;
+  }
+
+  .header-right {
+    gap: 6px;
+  }
+
+  .user-info {
+    gap: 6px;
+  }
+
+  .user-info .btn-sm {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .notif-dropdown {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 66px;
+    width: auto;
+    max-width: none;
+    max-height: 70vh;
+  }
+
+  .dashboard-content {
+    padding: 14px 12px 32px;
+  }
+
+  .panel-card {
+    padding: 16px 14px;
+  }
+
+  .filter-bar input[type="text"] {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .filter-tabs {
+    width: 100%;
+  }
+
+  .filter-tab {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .mini-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-card {
+    padding: 16px;
+  }
+
+  .toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
   }
 }
 

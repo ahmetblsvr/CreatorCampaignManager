@@ -130,4 +130,9 @@
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .note-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

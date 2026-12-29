@@ -398,30 +398,32 @@ function Invoices() {
               )}
             </div>
 
-            <table className="sheet-table">
-              <thead>
-                <tr>
-                  <th>Açıklama</th>
-                  <th style={{ textAlign: "right" }}>Adet</th>
-                  <th style={{ textAlign: "right" }}>Birim Fiyat</th>
-                  <th style={{ textAlign: "right" }}>Tutar</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(previewInvoice.items || []).map((it, idx) => (
-                  <tr key={idx}>
-                    <td>{it.description}</td>
-                    <td style={{ textAlign: "right" }}>{it.qty}</td>
-                    <td style={{ textAlign: "right" }}>
-                      {formatCurrency(it.unitPrice)}
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      {formatCurrency(Number(it.qty) * Number(it.unitPrice))}
-                    </td>
+            <div className="table-wrap">
+              <table className="sheet-table">
+                <thead>
+                  <tr>
+                    <th>Açıklama</th>
+                    <th style={{ textAlign: "right" }}>Adet</th>
+                    <th style={{ textAlign: "right" }}>Birim Fiyat</th>
+                    <th style={{ textAlign: "right" }}>Tutar</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(previewInvoice.items || []).map((it, idx) => (
+                    <tr key={idx}>
+                      <td>{it.description}</td>
+                      <td style={{ textAlign: "right" }}>{it.qty}</td>
+                      <td style={{ textAlign: "right" }}>
+                        {formatCurrency(it.unitPrice)}
+                      </td>
+                      <td style={{ textAlign: "right" }}>
+                        {formatCurrency(Number(it.qty) * Number(it.unitPrice))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <div className="sheet-summary">
               <div>

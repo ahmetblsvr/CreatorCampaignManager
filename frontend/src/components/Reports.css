@@ -32,7 +32,7 @@
 
 .trend-svg {
   width: 100%;
-  min-width: 520px;
+  min-width: 0;
   height: auto;
   display: block;
 }
@@ -162,5 +162,23 @@
 
   .category-split {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .export-actions {
+    width: 100%;
+  }
+
+  .export-actions button {
+    flex: 1 1 calc(50% - 8px);
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .report-table th,
+  .report-table td {
+    padding: 9px 10px;
+    font-size: 13px;
   }
 }
